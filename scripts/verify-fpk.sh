@@ -14,15 +14,23 @@ case "$PLATFORM" in
   arm) FILE_PATTERN='ARM aarch64|ARM64|aarch64' ;;
   *) echo "manifest platform 无效：$PLATFORM" >&2; exit 1 ;;
 esac
-[[ -f "$WORK/NGINX_BINARY_SHA256SUMS.txt" ]] || { echo 'FPK 缺少 NGINX_BINARY_SHA256SUMS.txt' >&2; exit 1; }
 mkdir -p "$WORK/app"; tar -xzf "$WORK/app.tgz" -C "$WORK/app"
+# Older FPKs stored provenance at the archive root.
+INFO="$WORK"
+if [[ -d "$WORK/app/package-info" ]]; then
+  INFO="$WORK/app/package-info"
+  for f in CORE_SOURCE.json PERMISSION_MODE NGINX_SOURCES.txt NGINX_SHA256SUMS.txt; do
+    [[ -s "$INFO/$f" ]] || { echo "FPK 缺少 $f" >&2; exit 1; }
+  done
+fi
+[[ -s "$INFO/NGINX_BINARY_SHA256SUMS.txt" ]] || { echo 'FPK 缺少 Nginx 摘要' >&2; exit 1; }
 for f in bin/nginx-web-server bin/nginx etc/mime.types ui/config ui/images/icon_64.png ui/images/icon_256.png licenses/LICENSE licenses/NGINX_LICENSE licenses/NOTICE licenses/THIRD_PARTY_LICENSES.md; do [[ -e "$WORK/app/$f" ]] || { echo "app.tgz 缺少 $f" >&2; exit 1; }; done
 file "$WORK/app/bin/nginx-web-server" | grep -Eq "$FILE_PATTERN" || { echo '管理程序架构错误' >&2; exit 1; }
 file "$WORK/app/bin/nginx" | grep -Eq "$FILE_PATTERN" || { echo 'Nginx 架构错误' >&2; exit 1; }
 VERSION="$(python3 "$ROOT/scripts/version.py" "$WORK/manifest")"
 # New core packages embed a validated version marker. Older packages
 # embed the original fnOS manifest and remain verifiable by that marker.
-if [[ -f "$WORK/CORE_SOURCE.json" ]]; then
+if [[ -f "$INFO/CORE_SOURCE.json" ]]; then
   grep -aFq "nginx-web-version/$VERSION/" "$WORK/app/bin/nginx-web-server" || { echo '管理程序版本与安装包不一致' >&2; exit 1; }
 else
   grep -aEq "^version[[:blank:]]*=[[:blank:]]*${VERSION//./\\.}[[:blank:]]*$" "$WORK/app/bin/nginx-web-server" || { echo '管理程序版本与安装包不一致' >&2; exit 1; }
@@ -30,21 +38,21 @@ fi
 NGINX_VERSION="$(sed -nE 's/^NGINX version: ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$WORK/app/licenses/NOTICE")"
 [[ -n "$NGINX_VERSION" ]] || { echo '缺少 Nginx 版本声明' >&2; exit 1; }
 grep -aFq "nginx version: nginx/$NGINX_VERSION" "$WORK/app/bin/nginx" || { echo 'Nginx 版本不正确' >&2; exit 1; }
-EXPECTED_SHA="$(awk 'NR == 1 {print $1}' "$WORK/NGINX_BINARY_SHA256SUMS.txt")"
+EXPECTED_SHA="$(awk 'NR == 1 {print $1}' "$INFO/NGINX_BINARY_SHA256SUMS.txt")"
 if command -v sha256sum >/dev/null 2>&1; then ACTUAL_SHA="$(sha256sum "$WORK/app/bin/nginx" | awk '{print $1}')"; else ACTUAL_SHA="$(shasum -a 256 "$WORK/app/bin/nginx" | awk '{print $1}')"; fi
 [[ -n "$EXPECTED_SHA" && "$ACTUAL_SHA" == "$EXPECTED_SHA" ]] || { echo 'Nginx 摘要不匹配' >&2; exit 1; }
 file "$WORK/app/bin/nginx" | grep -Fq 'statically linked' || { echo 'Nginx 不是静态链接' >&2; exit 1; }
 grep -aEq 'nginx-auth-jwt|nginx-keyval|echo-nginx-module|headers-more-nginx-module|set-misc-nginx-module' "$WORK/app/bin/nginx" && { echo 'Nginx 含非官方第三方模块' >&2; exit 1; }
-python3 - "$WORK" <<'PY'
+python3 - "$WORK" "$INFO" <<'PY'
 import json, pathlib, re, sys
-root=pathlib.Path(sys.argv[1])
+root,metadata=map(pathlib.Path,sys.argv[1:])
 privilege=json.loads((root/'config/privilege').read_text())
 json.loads((root/'config/resource').read_text())
 json.loads((root/'app/ui/config').read_text())
 uninstall=json.loads((root/'wizard/uninstall').read_text())
 if privilege.get('username') != 'nginx-web': raise SystemExit('运行用户名不正确')
 if privilege.get('groupname') != 'nginx-web': raise SystemExit('运行组名不正确')
-mode_file = root / 'PERMISSION_MODE'
+mode_file = metadata / 'PERMISSION_MODE'
 # Compatibility with older full-ports packages.
 mode = mode_file.read_text().strip() if mode_file.exists() else 'full-ports'
 if mode not in ('standard', 'full-ports'): raise SystemExit('无效的权限模式')
@@ -77,7 +85,7 @@ manifest=(root/'manifest').read_text()
 for key in ('appname','version','display_name','platform','checksum'):
     if not any(line.split('=',1)[0].strip()==key for line in manifest.splitlines() if '=' in line): raise SystemExit(f'manifest 缺少 {key}')
 values={line.split('=',1)[0].strip():line.split('=',1)[1].strip() for line in manifest.splitlines() if '=' in line}
-source_file = root/'CORE_SOURCE.json'
+source_file = metadata/'CORE_SOURCE.json'
 if source_file.exists():
     source = json.loads(source_file.read_text())
     if source.get('repository') != 'https://github.com/chenpingonline/nginx-web.git': raise SystemExit('核心仓库来源不正确')

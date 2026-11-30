@@ -4,7 +4,7 @@ set -euo pipefail
 FPK="${1:?用法: fpk-lifecycle.sh <file.fpk>}"
 TEST="$(mktemp -d /tmp/fnproxy-fpk.XXXXXX)"
 package_cmd() {
-  if [[ $(id -u) == 0 ]] && [[ -f "$TEST/pkg/PERMISSION_MODE" ]] && [[ $(cat "$TEST/pkg/PERMISSION_MODE") == standard ]]; then
+  if [[ $(id -u) == 0 ]] && [[ "${package_run_as:-}" == package ]]; then
     runuser -u nginx-web -- "$@"
   else
     "$@"
@@ -21,6 +21,7 @@ trap cleanup EXIT
 mkdir -p "$TEST/pkg" "$TEST/app" "$TEST/etc" "$TEST/var" "$TEST/home" "$TEST/tmp" "$TEST/user-data" "$TEST/share-data"
 tar -xzf "$FPK" -C "$TEST/pkg"
 tar -xzf "$TEST/pkg/app.tgz" -C "$TEST/app"
+package_run_as="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["defaults"]["run-as"])' "$TEST/pkg/config/privilege")"
 [[ -x "$TEST/app/bin/nginx-web-server" ]]
 [[ ! -e "$TEST/app/bin/fnproxy-server" ]]
 PORT="$(python3 - <<'PY'

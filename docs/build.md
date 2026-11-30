@@ -2,6 +2,8 @@
 
 ## 固定版本构建
 
+在构建机安装 [fnpack 1.3.3](https://developer.fnnas.com/docs/cli/fnpack/)，用 `fnpack --help` 确认版本。脚本调用 `fnpack build --nosign` 生成未签名 FPK，由 fnpack 生成 `app.tgz` 和 manifest 中的 checksum。核心来源、权限模式和 Nginx 摘要随应用保存在 `app.tgz` 内的 `package-info/`。
+
 ```bash
 make core
 make test

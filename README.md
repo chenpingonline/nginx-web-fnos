@@ -225,6 +225,7 @@ nginx-web-fnos/                  # 本仓库
 
 ### 构建环境
 
+- [fnpack 1.3.3](https://developer.fnnas.com/docs/cli/fnpack/)（加入 `PATH`），当前构建使用 `--nosign` 生成未签名 FPK。
 - Go 1.26+。
 - Node.js 20.19+ 或 22.12+、npm。
 - Bash、Python 3、Git、tar 和 `file` 等基础工具。
