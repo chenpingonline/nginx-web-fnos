@@ -19,8 +19,10 @@
 </div>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/chenpingonline/nginx-web/master/docs/images/dashboard-light.png" alt="nginx-web 在飞牛 fnOS 中的 Nginx 运行状态、实时流量与代理规则管理界面" width="100%" />
+  <img src="docs/images/http-rules.png" alt="飞牛版 HTTP(S) 代理列表，显示自定义配置和未分组站点的访问入口及转发服务" width="100%" />
 </p>
+
+图中为 0.6.0 标准版的示例站点。展开「自定义配置」可查看从源文件读取的站点，点击行末的编辑按钮可打开对应规则。
 
 ---
 
@@ -65,18 +67,22 @@ Docker 镜像发布在 [Docker Hub：chenpingonline/nginx-web](https://hub.docke
 | 模块 | 功能 |
 | --- | --- |
 | 总览 | 查看 Nginx 运行状态、HTTP 请求趋势、连接数、错误率及规则生效状态 |
-| 代理 HTTP(S) | 管理域名与路径转发、WebSocket、SSE、HTTP/2、静态文件和跳转 |
+| HTTP(S) 代理 | 管理域名与路径转发、WebSocket、SSE、HTTP/2、静态文件和跳转 |
 | 规则分组 | 共享监听类型、协议、监听端口、证书与 HTTP/2 默认值，支持逐项取消继承 |
 | TCP/UDP 代理 | 四层转发、TLS 终止、SNI 分流、PROXY Protocol 与访问控制 |
 | 转发服务组 | 管理多个节点、权重、备用节点及负载均衡策略，可供多个规则复用 |
+| 飞牛网关 | 通过 fnOS 网关路径访问可信内网 HTTP(S) 服务，支持应用发现与连接检测 |
+| 网络拓扑 | 查看最近 60 秒从监听端口、站点到后端的流量，点击节点查看请求数与去向 |
+| WAF 防火墙 | 为 HTTP 站点配置 Coraza / OWASP CRS 请求检测、拦截和命中日志 |
+| 认证策略 | 管理 Basic Auth 用户和浏览器认证提示，可在多条 HTTP(S) 规则中复用 |
 | 限流策略 | 管理请求速率、突发请求、并发连接与下载速度限制 |
 | SSL/TLS 证书 | 导入 PEM 证书，通过 ACME DNS-01 自动签发与续期，接入 39 个 DNS 服务商适配器 |
-| 请求详情 | 按时段与规则查看 HTTP 请求、4xx/5xx 错误趋势和统计覆盖情况 |
+| 请求分析 | 按时段和规则查看 HTTP 请求与 4xx/5xx 趋势，切换到 TCP/UDP 可查看已结束会话和流量 |
 | 运行日志 | 查看 HTTP、Stream、Nginx 错误及管理服务日志 |
 | 备份与恢复 | 导出 JSON 备份，恢复代理、分组、证书和设置为草稿 |
 | 配置历史 | 保存配置快照、查看历史并恢复为草稿 |
-| Nginx 配置 | 查看生成配置，管理独立自定义配置，执行校验并应用草稿 |
-| 全局设置 | 管理默认端口、Worker、TLS、Gzip、Real IP、日志轮转和缓存等参数 |
+| Nginx 配置 | 查看生成配置，导入已有的站点和上游服务组，编辑自定义文件，校验并应用草稿 |
+| 全局设置 | 管理默认端口、Worker、TLS、Gzip、Real IP、日志轮转和缓存等参数，并在「动态路由变量」管理 HTTP Map |
 
 首次配置与排查请看 [使用指南](docs/user-guide.md)，详细配置项见 [功能与使用说明](docs/features.md)，DNS 凭据配置见 [DNS 服务商说明](docs/dns-providers.md)。
 
@@ -141,10 +147,10 @@ Docker 镜像发布在 [Docker Hub：chenpingonline/nginx-web](https://hub.docke
 
 ### SHA-256 校验
 
-源码构建会生成 FPK 及对应的 `.sha256` 文件；`make release` 还会生成汇总文件 `SHA256SUMS.txt`。如果下载页附有校验文件，将它与对应的 FPK 放在同一目录。以标准版 x86_64 的 0.3.9 包为例，在 Linux 上执行：
+源码构建会生成 FPK 及对应的 `.sha256` 文件；`make release` 还会生成汇总文件 `SHA256SUMS.txt`。如果下载页附有校验文件，将它与对应的 FPK 放在同一目录。以标准版 x86_64 的 0.6.0 包为例，在 Linux 上执行：
 
 ```bash
-sha256sum -c nginx-web-0.3.9-standard-x86_64.fpk.sha256
+sha256sum -c nginx-web-0.6.0-standard-x86_64.fpk.sha256
 ```
 
 若使用汇总校验文件并下载了所有列出的安装包：
@@ -153,10 +159,10 @@ sha256sum -c nginx-web-0.3.9-standard-x86_64.fpk.sha256
 sha256sum -c SHA256SUMS.txt
 ```
 
-只下载一个架构时，可以先筛选对应记录，例如 x86：
+只下载一个包时，按完整文件名筛选对应记录。例如校验标准版 x86_64 包：
 
 ```bash
-grep 'x86_64\.fpk$' SHA256SUMS.txt | sha256sum -c -
+grep -F 'nginx-web-0.6.0-standard-x86_64.fpk' SHA256SUMS.txt | sha256sum -c -
 ```
 
 macOS 可将上述命令中的 `sha256sum` 替换为 `shasum -a 256`。历史 Release 是否附带校验文件以该版本实际附件为准。
@@ -170,7 +176,7 @@ macOS 可将上述命令中的 `sha256sum` 替换为 `shasum -a 256`。历史 Re
 以把 `nas.example.com:9080` 转发到局域网服务 `192.168.1.10:3000` 为例：
 
 1. 确保 NAS 能访问目标服务，并将域名解析到可访问的 NAS 地址。
-2. 打开 **代理 HTTP(S)**，添加规则：协议选 HTTP，域名填 `nas.example.com`，监听端口填 `9080`，监听类型按实际网络选择 IPv4、IPv6 或双栈。
+2. 打开 **HTTP(S) 代理 → 添加代理规则**，保留 HTTP 默认设置，在「域名 / IP」填写 `nas.example.com`，监听端口填 `9080`，监听类型按实际网络选择 IPv4、IPv6 或双栈。
 3. 后端协议选 HTTP，主机填 `192.168.1.10`，端口填 `3000`；按需开启 WebSocket 或流式传输。
 4. 保存并应用配置，在总览确认规则已生效、Nginx 正在运行，然后访问 `http://nas.example.com:9080`。
 
@@ -182,6 +188,8 @@ macOS 可将上述命令中的 `sha256sum` 替换为 `shasum -a 256`。历史 Re
 ## 配置与数据
 
 升级前可在 **备份与恢复** 下载 JSON 备份，再通过 fnOS 安装新版本 FPK。备份包含证书私钥，应妥善保管；**不包含 ACME 账户、DNS 凭据或自动续期任务**，迁移到新设备时需重新配置续期，外部引用文件也需单独迁移。
+
+卸载时默认选择「仅卸载，保留数据在原存储空间」。重装后如果原配置校验失败，先打开管理页，按提示修正监听端口或目录授权，再手动应用。
 
 从旧版本升级后，如首页提示统计入口未启用，需要检查并应用一次当前草稿，才能开始采集新的统计数据。
 
@@ -310,7 +318,7 @@ ACME 当前支持 DNS-01，尚不支持 HTTP-01、IP 地址签发或飞牛系统
 
 ## 当前限制
 
-内置 Nginx 未包含 HTTP/3/QUIC、Brotli、Lua/OpenResty、JWT、headers-more、GeoIP2、ModSecurity/WAF、第三方主动健康检查或 Prometheus 模块。Basic Auth 密码文件、客户端 CA、静态目录等外部路径需先在飞牛应用设置中授权；应用只接受授权目录内可由 `nginx-web` 用户读取或写入的路径。
+内置 Nginx 未包含 HTTP/3/QUIC、Brotli、Lua/OpenResty、JWT、headers-more、GeoIP2、ModSecurity、第三方主动健康检查或 Prometheus 模块。Basic Auth 密码文件、客户端 CA、静态目录等外部路径需先在飞牛应用设置中授权；应用只接受授权目录内可由 `nginx-web` 用户读取或写入的路径。
 
 每个 Release 的测试范围以发布说明为准；构建与包校验不能替代实体 fnOS 设备的安装、升级及使用验证。
 
