@@ -3,7 +3,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CORE="$(python3 "$ROOT/scripts/resolve-core.py")"
 VERSION="$(python3 "$CORE/scripts/version.py")"
-DIST="${FNPROXY_DIST:-$ROOT/dist}"
 MODE=standard
 if [[ "${1:-}" == --mode ]]; then MODE="${2:?missing mode}"; shift 2; fi
 case "$MODE" in
@@ -18,6 +17,12 @@ if ! fnpack --help 2>/dev/null | grep -Fx 'Version 1.3.3' >/dev/null; then
   echo '构建 FPK 需要 fnpack 1.3.3，请检查 PATH。' >&2
   exit 1
 fi
+fnpack_args=(build)
+case "${FNPROXY_FPK_SIGNING-signed}" in
+  signed) DIST="${FNPROXY_DIST:-$ROOT/dist}" ;;
+  unsigned) DIST="${FNPROXY_DIST:-$ROOT/dist/unsigned}"; fnpack_args+=(--nosign) ;;
+  *) echo 'FNPROXY_FPK_SIGNING 必须为 signed 或 unsigned。' >&2; exit 1 ;;
+esac
 source "$CORE/scripts/package-lib.sh"
 make --no-print-directory -C "$CORE" FRONTEND_MODE=fnos PERMISSION_MODE="$MODE" frontend-build
 (cd "$CORE" && go test -tags "$([[ $MODE == full-ports ]] && echo full_ports || true)" ./...)
@@ -50,6 +55,16 @@ p.write_text(json.dumps(privilege,indent=2)+'\n')
 text=(root/'packaging/fnos/manifest.template').read_text()
 if text.count('@CORE_VERSION@')!=1: sys.exit('Manifest template needs exactly one @CORE_VERSION@')
 text=text.replace('@CORE_VERSION@',version)
+changelog=core/'CHANGELOG.md'
+notes=[]
+if changelog.is_file():
+    in_version=False
+    for line in changelog.read_text().splitlines():
+        if line.startswith('## '):
+            in_version=line[3:].strip()==version
+        elif in_version and line.startswith('- '):
+            notes.append(line[2:].strip().replace('`',''))
+text=text.replace('@CORE_CHANGELOG@',' '.join(notes))
 text=re.sub(r'^platform\s*=.*$',f'platform                   = {platform}',text,flags=re.M)
 (stage/'manifest').write_text(text)
 lock=json.loads((root/'core.lock').read_text())
@@ -63,7 +78,7 @@ PY
   printf '%s  nginx\n' "$NGINX_SHA256" > "$INFO/NGINX_BINARY_SHA256SUMS.txt"
   chmod 755 "$STAGE/cmd/"*
   FPK_NAME="nginx-web-${VERSION}-${MODE}-${OUTPUT_ARCH}.fpk"
-  (cd "$WORK" && fnpack build --nosign --directory "$STAGE")
+  (cd "$WORK" && fnpack "${fnpack_args[@]}" --directory "$STAGE")
   "$ROOT/scripts/verify-fpk.sh" "$WORK/nginx-web.fpk"
   mv "$WORK/nginx-web.fpk" "$DIST/$FPK_NAME"
   printf '%s  %s\n' "$(sha256_file "$DIST/$FPK_NAME")" "$FPK_NAME" > "$DIST/${FPK_NAME}.sha256"

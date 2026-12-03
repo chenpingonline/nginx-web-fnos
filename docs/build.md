@@ -2,7 +2,7 @@
 
 ## 固定版本构建
 
-在构建机安装 [fnpack 1.3.3](https://developer.fnnas.com/docs/cli/fnpack/)，用 `fnpack --help` 确认版本。脚本调用 `fnpack build --nosign` 生成未签名 FPK，由 fnpack 生成 `app.tgz` 和 manifest 中的 checksum。核心来源、权限模式和 Nginx 摘要随应用保存在 `app.tgz` 内的 `package-info/`。
+在构建机安装 [fnpack 1.3.3](https://developer.fnnas.com/docs/cli/fnpack/)，用 `fnpack cert status` 确认已导入开发者证书。构建默认使用该证书签名。核心来源、权限模式和 Nginx 摘要随应用保存在 `app.tgz` 内的 `package-info/`。
 
 ```bash
 make core
@@ -22,6 +22,8 @@ NGINX_WEB_CORE=/path/to/nginx-web make build-arm64
 ```
 
 修改核心仓库后直接构建，不必复制文件。开发构建可使用未提交源码，包中记录 dirty 状态。
+
+无证书的本地调试可运行 `FNPROXY_FPK_SIGNING=unsigned make build-x86`，产物写入 `dist/unsigned/`。GitHub Actions 使用此模式生成测试产物。`make release` 始终使用开发者证书签名。
 
 ## 升级核心
 

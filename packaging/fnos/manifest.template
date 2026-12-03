@@ -13,5 +13,5 @@ disable_authorization_path = false
 os_min_version             = 1.1.3100
 desktop_uidir              = ui
 desktop_applaunchname      = nginx-web.main
-changelog                  = HTTP(S) 代理列表在目录授权异常的规则名称前显示黄色感叹号，方便定位需要处理的规则。
+changelog                  = @CORE_CHANGELOG@
 micro_app                  = true

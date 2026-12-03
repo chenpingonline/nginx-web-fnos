@@ -225,7 +225,7 @@ nginx-web-fnos/                  # 本仓库
 
 ### 构建环境
 
-- [fnpack 1.3.3](https://developer.fnnas.com/docs/cli/fnpack/)（加入 `PATH`），当前构建使用 `--nosign` 生成未签名 FPK。
+- [fnpack 1.3.3](https://developer.fnnas.com/docs/cli/fnpack/)（加入 `PATH`）。构建默认使用本机已导入的开发者证书签名，可用 `fnpack cert status` 检查证书状态。
 - Go 1.26+。
 - Node.js 20.19+ 或 22.12+、npm。
 - Bash、Python 3、Git、tar 和 `file` 等基础工具。
@@ -301,7 +301,7 @@ make build-all
 
 ### 可以直接编辑 nginx.conf 吗？
 
-系统生成配置保持只读，常规修改通过结构化表单完成；高级用户可在 Nginx 配置页管理独立的 `custom-*.conf` / `custom-*.stream` 文件，并在应用前执行完整校验。
+系统生成配置保持只读，常规修改通过结构化表单完成；高级用户可在 Nginx 配置页管理独立的 `*.conf` / `*.stream` 文件，并在应用前执行完整校验。
 
 ### 为什么没有流量数据？
 
