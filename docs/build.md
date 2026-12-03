@@ -23,7 +23,7 @@ NGINX_WEB_CORE=/path/to/nginx-web make build-arm64
 
 修改核心仓库后直接构建，不必复制文件。开发构建可使用未提交源码，包中记录 dirty 状态。
 
-无证书的本地调试可运行 `FNPROXY_FPK_SIGNING=unsigned make build-x86`，产物写入 `dist/unsigned/`。GitHub Actions 使用此模式生成测试产物。`make release` 始终使用开发者证书签名。
+无证书的本地调试可运行 `FNPROXY_FPK_SIGNING=unsigned make build-x86`，产物写入 `dist/unsigned/`。`make release` 使用开发者证书签名。
 
 ## 升级核心
 

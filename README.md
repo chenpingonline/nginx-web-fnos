@@ -279,7 +279,7 @@ python3 scripts/pin-core.py /path/to/nginx-web
 make build-all
 ```
 
-检查并提交 `core.lock` 的变化。固定提交必须已推送到公开核心仓库，其他机器及 CI 才能获取；不需要复制后端或前端代码。
+检查并提交 `core.lock` 的变化。将固定的提交推送到公开核心仓库，其他构建机器即可获取对应源码。
 
 ### 统一版本号
 
