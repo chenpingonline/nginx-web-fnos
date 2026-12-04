@@ -45,7 +45,7 @@ for arch in "$@"; do
     (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$STAGE/cmd/repair-app-data" ./cmd/repair-app-data)
   fi
   python3 - "$ROOT" "$CORE" "$STAGE" "$VERSION" "$MODE" "$PLATFORM" <<'PY'
-import json,pathlib,re,subprocess,sys
+import html,json,pathlib,re,subprocess,sys
 root,core,stage=map(pathlib.Path,sys.argv[1:4])
 version,mode,platform=sys.argv[4:]
 p=stage/'config/privilege'; privilege=json.loads(p.read_text())
@@ -55,16 +55,25 @@ p.write_text(json.dumps(privilege,indent=2)+'\n')
 text=(root/'packaging/fnos/manifest.template').read_text()
 if text.count('@CORE_VERSION@')!=1: sys.exit('Manifest template needs exactly one @CORE_VERSION@')
 text=text.replace('@CORE_VERSION@',version)
-changelog=core/'CHANGELOG.md'
-notes=[]
-if changelog.is_file():
+def version_notes(changelog):
+    notes=[]
+    if not changelog.is_file():
+        return notes
     in_version=False
     for line in changelog.read_text().splitlines():
         if line.startswith('## '):
             in_version=line[3:].strip()==version
-        elif in_version and line.startswith('- '):
-            notes.append(line[2:].strip().replace('`',''))
-text=text.replace('@CORE_CHANGELOG@',' '.join(notes))
+        elif in_version:
+            item=re.match(r'^(?:- |\d+\. )(.+)',line)
+            if item:
+                notes.append(html.escape(item[1].strip().replace('`','').replace('**','')))
+    return notes
+notes=version_notes(root/'CHANGELOG.md') or version_notes(core/'CHANGELOG.md')
+# Keep each store entry on its own line inside one multiline INI value.
+changelog = '\n'.join(notes)
+if len(notes) > 1:
+    changelog = '"""' + changelog + '"""'
+text=text.replace('@FPK_CHANGELOG@',changelog)
 text=re.sub(r'^platform\s*=.*$',f'platform                   = {platform}',text,flags=re.M)
 (stage/'manifest').write_text(text)
 lock=json.loads((root/'core.lock').read_text())
